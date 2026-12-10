@@ -248,9 +248,11 @@ tr.sub td{border-bottom:2.5px solid var(--navy)}
  <p class="note" id="addMsg">Sân bay thêm tay chỉ lưu trên trình duyệt của máy này.</p></details>
 
  <h2>Ăn ở, đi lại (VND)</h2>
- <label>Mức<select id="tier"><option value="0">Thấp (Budget)</option><option value="1" selected>Cơ bản (Standard)</option><option value="2">Cao (Comfort)</option></select></label>
- <details><summary>Nâng cao: đơn giá ăn ở (VND)</summary>
- <div class="g2"><label>Khách sạn / phòng / đêm<input type="number" id="hotel" min="0" step="10000"></label><label>Ăn uống / người / ngày<input type="number" id="food" min="0" step="10000"></label><label>Đi lại / người / ngày<input type="number" id="move" min="0" step="10000"></label><label>Giá 1 tour / người<input type="number" id="tour" min="0" step="10000"></label><label>Số tour<input type="number" id="tours" min="0" value="0"></label><label>SIM, lặt vặt / người<input type="number" id="misc" min="0" step="10000"></label></div>
+ <label>Mức<select id="tier"><option value="0">Thấp (Budget)</option><option value="1" selected>Cơ bản (Standard)</option><option value="2">Cao (Comfort)</option><option value="3">Nhập tay (Custom)</option></select></label>
+ <div class="g2"><label>Chỗ ở: khách sạn / phòng / đêm (VND)<input type="number" id="hotel" min="0" step="10000"></label><label>Ăn uống / người / ngày (VND)<input type="number" id="food" min="0" step="10000"></label><label>Đi lại / người / ngày (VND)<input type="number" id="move" min="0" step="10000"></label></div>
+ <p class="note">Chọn mức có sẵn để tự điền, hoặc sửa thẳng 3 ô trên (mức sẽ chuyển sang "Nhập tay").</p>
+ <details><summary>Nâng cao: tour và chi phí khác (VND)</summary>
+ <div class="g2"><label>Giá 1 tour / người<input type="number" id="tour" min="0" step="10000"></label><label>Số tour<input type="number" id="tours" min="0" value="0"></label><label>SIM, lặt vặt / người<input type="number" id="misc" min="0" step="10000"></label></div>
 
  </details>
 
@@ -486,7 +488,7 @@ const V=v=>Math.round(v).toLocaleString("en-AU")+" ₫";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const plural=(n,w)=>n+" "+w+(n==1?"":"s");
 
-function applyTier(){const t=TIERS[$("tier").value];["hotel","food","move","tour","misc"].forEach((k,i)=>$(k).value=t[i])}
+function applyTier(){if($("tier").value==="3")return;const t=TIERS[$("tier").value];["hotel","food","move","tour","misc"].forEach((k,i)=>$(k).value=t[i])}
 
 function drawDental(){
  $("dental").innerHTML=dental.map((r,i)=>`<div class="drow" data-i="${i}"><input data-k="d" placeholder="Tên hạng mục (tiếng Anh), e.g. Dental implant" value="${esc(r.d)}"><div class="g"><input data-k="q" type="number" min="0" value="${esc(r.q)}" aria-label="Số lượng"><input data-k="p" type="number" min="0" placeholder="Đơn giá" value="${esc(r.p)}"><input data-k="cs" class="cs" value="${r.c==="B"?CUR:esc(r.c)}" aria-label="Tiền tệ: gõ tên nước để tìm" autocomplete="off"><button type="button" data-del aria-label="Xóa">×</button></div><div class="cres apres" hidden></div><label class="xr" hidden>1 <b class="xc"></b> = <input data-k="x" type="number" min="0" step="any" value="${esc(r.x||"")}" placeholder="VND"> VND</label></div>`).join("");
@@ -593,7 +595,7 @@ function calc(){
  document.querySelectorAll(".o-name").forEach(e=>e.textContent=$("name").value||"our valued patient");
  $("o-today").textContent=date(today);$("o-arrive").textContent=date($("arrive").value);
  $("o-stay").textContent=`${plural(d,"day")}, ${plural(n,"night")}`;$("o-pax").textContent=pax;
- $("o-tier").textContent=["Budget","Standard","Comfort"][$("tier").value];$("o-flight").textContent=$("flightName").value||"To be confirmed";
+ $("o-tier").textContent=["Budget","Standard","Comfort","Custom"][$("tier").value];$("o-flight").textContent=$("flightName").value||"To be confirmed";
  $("o-rates").textContent=rateNote();
  $("o-visa").innerHTML=visa.li.map(t=>`<li>${t}</li>`).join("");$("o-pack").textContent=visa.need?"Passport, printed e-visa and travel insurance details.":"Passport, return ticket and travel insurance details.";
  const o=$("origin").value;const af=allAp().find(a=>a[0]===o);$("o-from").textContent=o;$("o-fromcity").textContent=af?(af[1]||af[2]):"";$("gf").href="https://www.google.com/travel/flights?q="+encodeURIComponent("Flights from "+o+" to SGN");$("sky").href="https://www.skyscanner.com.au/transport/flights/"+o.toLowerCase()+"/sgn/";
@@ -644,6 +646,7 @@ $("curRes").addEventListener("click",e=>{const b=e.target.closest("button");if(!
 $("curAuto").onclick=()=>{$("cur").value="auto";calc()};
 $("addDental").onclick=()=>{dental.push({d:"",q:1,p:"",c:"B"});drawDental();calc()};
 $("rateBtn").onclick=loadRate;
+["hotel","food","move"].forEach(k=>$(k).addEventListener("input",()=>{$("tier").value="3"}));
 $("visaWho").addEventListener("change",()=>{const v=$("visa");if($("visaWho").value==="clinic"&&num("visa")===25)v.value=40;else if($("visaWho").value==="self"&&num("visa")===40)v.value=25;calc()});
 $("print").onclick=()=>window.print();
 $("reset").onclick=()=>{if(confirm("Xóa thông tin khách hiện tại?")){store.del(KEY);location.reload()}};
