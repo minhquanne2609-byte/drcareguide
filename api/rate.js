@@ -25,7 +25,28 @@ async function fromJson() {
   return out;
 }
 
+// Reference rate for currencies Vietcombank does not list: Google Finance page first, then open.er-api.com.
+async function reference(cur) {
+  try {
+    const h = await (await get("https://www.google.com/finance/quote/" + cur + "-VND?hl=en")).text();
+    const m = h.match(/data-last-price="([\d.,]+)"/); const v = m && num(m[1]);
+    if (v > 0) return { vnd: v, source: "Google Finance" };
+  } catch (e) { console.error("google", e.message); }
+  try {
+    const j = await (await get("https://open.er-api.com/v6/latest/" + cur)).json();
+    if (j.rates && j.rates.VND > 0) return { vnd: j.rates.VND, source: "open.er-api.com" };
+  } catch (e) { console.error("er-api", e.message); }
+  return null;
+}
+
 module.exports = async (req, res) => {
+  const cur = String((req.query && req.query.cur) || "").toUpperCase();
+  if (/^[A-Z]{3}$/.test(cur)) {
+    const x = await reference(cur);
+    if (!x) { res.setHeader("Cache-Control", "no-store"); return res.status(502).json({ error: "no reference rate" }); }
+    res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=600");
+    return res.status(200).json({ cur, ...x, date: new Date().toISOString() });
+  }
   for (const source of [fromXml, fromJson]) {
     try {
       const d = await source();
